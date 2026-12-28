@@ -35,14 +35,14 @@ export const Store = {
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   },
 
-  init() { game.socket.on(CHANNEL, message => this._onSocket(message)); },
+  init() { game.socket.on(CHANNEL, (message, senderId) => this._onSocket(message, senderId)); },
 
   /** Punto de entrada único para cambiar una partida. */
   async dispatch(op, args = {}, fellowshipId = this.activeId) {
     if (!fellowshipId) { ui.notifications.warn(t("MR.Error.NoStory")); return false; }
     if (this.isHost) return this._apply(fellowshipId, op, args, game.user);
     if (!game.users.activeGM) { ui.notifications.warn(t("MR.Error.NoHost")); return false; }
-    game.socket.emit(CHANNEL, { type: "op", fellowshipId, op, args, userId: game.user.id });
+    game.socket.emit(CHANNEL, { type: "op", fellowshipId, op, args });
     return true;
   },
 
@@ -77,7 +77,7 @@ export const Store = {
   async createStory(payload) {
     if (this.isHost) return this._create(payload, game.user);
     if (!game.users.activeGM) { ui.notifications.warn(t("MR.Error.NoHost")); return false; }
-    game.socket.emit(CHANNEL, { type: "create", payload, userId: game.user.id });
+    game.socket.emit(CHANNEL, { type: "create", payload });
     ui.notifications.info(t("MR.Lobby.Requested"));
     return true;
   },
@@ -110,7 +110,7 @@ export const Store = {
   /** Un personaje nuevo para un asiento que se ha quedado sin protagonista. */
   async newcomer(seatId, fellowshipId = this.activeId) {
     if (this.isHost) return this._newcomer(fellowshipId, seatId, game.user);
-    game.socket.emit(CHANNEL, { type: "newcomer", fellowshipId, seatId, userId: game.user.id });
+    game.socket.emit(CHANNEL, { type: "newcomer", fellowshipId, seatId });
     return true;
   },
   async _newcomer(fellowshipId, seatId, user) {
@@ -153,7 +153,7 @@ export const Store = {
   async safetyAction(action, payload = {}) {
     if (this.isHost) return this._applySafety(action, payload, game.user);
     if (!game.users.activeGM) { ui.notifications.warn(t("MR.Error.NoHostSafety")); return false; }
-    game.socket.emit(CHANNEL, { type: "safety", action, payload, userId: game.user.id });
+    game.socket.emit(CHANNEL, { type: "safety", action, payload });
     if (action === "signal") ui.notifications.info(t("MR.Safety.Sent"));
     return true;
   },
@@ -182,12 +182,13 @@ export const Store = {
     return false;
   },
 
-  _onSocket(message) {
+  /** `senderId` lo pone el servidor de Foundry: quien pide algo es siempre quien lo envía. */
+  _onSocket(message, senderId) {
     if (!message || typeof message !== "object") return;
-    if (message.type === "error" && message.userId === game.user.id) return ui.notifications.warn(t(message.key));
-    if (!this.isHost) return;
-    const user = game.users.get(message.userId);
+    const user = game.users.get(senderId);
     if (!user) return;
+    if (message.type === "error") return user.isGM && message.userId === game.user.id && ui.notifications.warn(t(message.key));
+    if (!this.isHost) return;
     if (message.type === "op") return this._apply(message.fellowshipId, message.op, message.args, user);
     if (message.type === "create") return this._create(message.payload ?? {}, user);
     if (message.type === "newcomer") return this._newcomer(message.fellowshipId, message.seatId, user);

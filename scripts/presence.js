@@ -16,7 +16,7 @@ export const Presence = {
   init({ onChange, onLost }) {
     this.onChange = onChange;
     this.onLost = onLost;
-    game.socket.on(CHANNEL, message => { if (message?.type === "lock") this._receive(message); });
+    game.socket.on(CHANNEL, (message, senderId) => { if (message?.type === "lock") this._receive({ ...message, userId: senderId }); });
     Hooks.on("userConnected", (user, connected) => {
       if (connected) return;
       for (const [key, lock] of locks) if (lock.userId === user.id) locks.delete(key);
@@ -62,7 +62,7 @@ export const Presence = {
 
   _send(key, on) {
     const [docId, field] = key.split("|");
-    game.socket.emit(CHANNEL, { type: "lock", docId, field, on, userId: game.user.id, at: mine.get(key)?.at ?? Date.now() });
+    game.socket.emit(CHANNEL, { type: "lock", docId, field, on, at: mine.get(key)?.at ?? Date.now() });
   },
 
   _receive({ docId, field, on, userId, at }) {

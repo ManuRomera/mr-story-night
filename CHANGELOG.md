@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2 — 2026-12-28
+
+- **Los permisos de la mesa ya no se pueden saltar.** Nadie puede actuar en nombre de otra persona ni de quien organiza la partida.
+
 ## 0.10.1 — 2026-10-05
 
 - Añadido el botón «Créditos» en los ajustes del paquete (Manu Romera · Digital RPG Design). No cambia el juego.
